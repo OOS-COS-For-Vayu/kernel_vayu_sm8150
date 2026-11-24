@@ -27,6 +27,7 @@
 #include <linux/signal_types.h>
 #include <linux/mm_types_task.h>
 #include <linux/task_io_accounting.h>
+#include <linux/sched_assist/sched_assist_status.h>
 
 /* task_struct member predeclarations (sorted alphabetically): */
 struct audit_context;
@@ -203,6 +204,20 @@ struct task_group;
 	} while (0)
 
 #endif
+
+#ifdef OPLUS_FEATURE_SCHED_ASSIST
+extern int sysctl_sched_assist_enabled;
+extern int sysctl_sched_assist_scene;
+extern int sysctl_cpu_multi_thread;
+extern unsigned int sysctl_slide_boost_enabled;
+#ifdef CONFIG_OPLUS_FEATURE_FRAME_BOOST
+extern unsigned int sysctl_input_boost_enabled;
+#endif
+extern int sysctl_boost_task_threshold;
+extern int sysctl_prefer_silver;
+extern int sysctl_heavy_task_thresh;
+extern int sysctl_cpu_util_thresh;
+#endif /* OPLUS_FEATURE_SCHED_ASSIST */
 
 /* Task command name length: */
 #define TASK_COMM_LEN			16
@@ -1395,6 +1410,22 @@ struct task_struct {
 	/* Used for BPF run context */
 	struct bpf_run_ctx		*bpf_ctx;
 #endif
+#ifdef OPLUS_FEATURE_SCHED_ASSIST
+	int ux_state;
+	atomic64_t inherit_ux;
+	struct list_head ux_entry;
+	int ux_depth;
+	u64 enqueue_time;
+	u64 inherit_ux_start;
+	u64 sum_exec_baseline;
+	u64 total_exec;
+#ifdef CONFIG_OPLUS_UX_IM_FLAG
+	int ux_im_flag;
+#endif
+	int ux_once;
+	u64 get_mmlock_ts;
+	int get_mmlock;
+#endif /* OPLUS_FEATURE_SCHED_ASSIST */
 
 	/*
 	 * New fields for task_struct should be added above here, so that

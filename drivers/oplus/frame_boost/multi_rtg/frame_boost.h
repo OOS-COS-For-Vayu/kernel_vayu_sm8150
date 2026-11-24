@@ -26,8 +26,8 @@ struct fbg_vendor_hook {
 
 extern int sysctl_frame_boost_enable;
 extern int sysctl_frame_boost_debug;
-extern int sysctl_slide_boost_enabled;
-extern int sysctl_input_boost_enabled;
+extern unsigned int sysctl_slide_boost_enabled;
+extern unsigned int sysctl_input_boost_enabled;
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_SF_SLIDE_BOOST)
 extern int sysctl_slide_min_util;
 #endif

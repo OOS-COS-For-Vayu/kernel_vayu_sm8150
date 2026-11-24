@@ -77,6 +77,9 @@
 #include "binder_alloc.h"
 #include "binder_internal.h"
 #include "binder_trace.h"
+#ifdef OPLUS_FEATURE_SCHED_ASSIST
+#include <linux/sched_assist/sched_assist_binder.h>
+#endif /* OPLUS_FEATURE_SCHED_ASSIST */
 
 static HLIST_HEAD(binder_deferred_list);
 static DEFINE_MUTEX(binder_deferred_lock);
@@ -2908,6 +2911,10 @@ static int binder_proc_transaction(struct binder_transaction *t,
 		binder_transaction_priority(thread->task, t, node_prio,
 					    node->inherit_rt);
 		binder_enqueue_thread_work_ilocked(thread, &t->work);
+#ifdef OPLUS_FEATURE_SCHED_ASSIST
+		if (sysctl_sched_assist_enabled && !oneway)
+			binder_set_inherit_ux(thread->task, current);
+#endif /* OPLUS_FEATURE_SCHED_ASSIST */
 	} else if (!pending_async) {
 		binder_enqueue_work_ilocked(&t->work, &proc->todo);
 	} else {
@@ -3528,6 +3535,9 @@ static void binder_transaction(struct binder_proc *proc,
 		target_proc->outstanding_txns++;
 		binder_inner_proc_unlock(target_proc);
 		wake_up_interruptible_sync(&target_thread->wait);
+#ifdef OPLUS_FEATURE_SCHED_ASSIST
+		binder_unset_inherit_ux(thread->task);
+#endif /* OPLUS_FEATURE_SCHED_ASSIST */
 		binder_restore_priority(current, in_reply_to->saved_priority);
 		binder_free_transaction(in_reply_to);
 	} else if (!(t->flags & TF_ONE_WAY)) {
@@ -4171,9 +4181,13 @@ static int binder_wait_for_work(struct binder_thread *thread,
 		prepare_to_wait(&thread->wait, &wait, TASK_INTERRUPTIBLE);
 		if (binder_has_work_ilocked(thread, do_proc_work))
 			break;
-		if (do_proc_work)
+		if (do_proc_work) {
 			list_add(&thread->waiting_thread_node,
 				 &proc->waiting_threads);
+#ifdef OPLUS_FEATURE_SCHED_ASSIST
+			binder_unset_inherit_ux(thread->task);
+#endif /* OPLUS_FEATURE_SCHED_ASSIST */
+		}
 		binder_inner_proc_unlock(proc);
 		schedule();
 		binder_inner_proc_lock(proc);
@@ -4468,6 +4482,11 @@ retry:
 			trd->sender_pid =
 				task_tgid_nr_ns(sender,
 						task_active_pid_ns(current));
+#ifdef OPLUS_FEATURE_SCHED_ASSIST
+			/* t->from is only populated for synchronous transactions. */
+			if (!(t->flags & TF_ONE_WAY) && sysctl_sched_assist_enabled)
+				binder_set_inherit_ux(thread->task, t_from->task);
+#endif /* OPLUS_FEATURE_SCHED_ASSIST */
 		} else {
 			trd->sender_pid = 0;
 		}
@@ -4487,6 +4506,10 @@ retry:
 		if (put_user(cmd, (uint32_t __user *)ptr)) {
 			if (t_from)
 				binder_thread_dec_tmpref(t_from);
+#ifdef OPLUS_FEATURE_SCHED_ASSIST
+			if (!(t->flags & TF_ONE_WAY))
+				binder_unset_inherit_ux(thread->task);
+#endif /* OPLUS_FEATURE_SCHED_ASSIST */
 
 			binder_cleanup_transaction(t, "put_user failed",
 						   BR_FAILED_REPLY);
@@ -4497,6 +4520,10 @@ retry:
 		if (copy_to_user(ptr, &tr, trsize)) {
 			if (t_from)
 				binder_thread_dec_tmpref(t_from);
+#ifdef OPLUS_FEATURE_SCHED_ASSIST
+			if (!(t->flags & TF_ONE_WAY))
+				binder_unset_inherit_ux(thread->task);
+#endif /* OPLUS_FEATURE_SCHED_ASSIST */
 
 			binder_cleanup_transaction(t, "copy_to_user failed",
 						   BR_FAILED_REPLY);
@@ -4700,6 +4727,10 @@ static void binder_free_thread(struct binder_thread *thread)
 	BUG_ON(!list_empty(&thread->todo));
 	binder_stats_deleted(BINDER_STAT_THREAD);
 	binder_proc_dec_tmpref(thread->proc);
+#ifdef OPLUS_FEATURE_SCHED_ASSIST
+	/* A thread may be explicitly released and later recreated by the task. */
+	binder_unset_inherit_ux(thread->task);
+#endif /* OPLUS_FEATURE_SCHED_ASSIST */
 	put_task_struct(thread->task);
 	kfree(thread);
 }

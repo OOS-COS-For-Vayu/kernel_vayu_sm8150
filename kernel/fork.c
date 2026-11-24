@@ -105,6 +105,9 @@
 #include <asm/tlbflush.h>
 
 #include <trace/events/sched.h>
+#ifdef OPLUS_FEATURE_SCHED_ASSIST
+#include <linux/sched_assist/sched_assist_fork.h>
+#endif /* OPLUS_FEATURE_SCHED_ASSIST */
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/task.h>
@@ -1917,6 +1920,9 @@ static __latent_entropy struct task_struct *copy_process(
 	retval = sched_fork(clone_flags, p);
 	if (retval)
 		goto bad_fork_cleanup_policy;
+#ifdef OPLUS_FEATURE_SCHED_ASSIST
+	init_task_ux_info(p);
+#endif /* OPLUS_FEATURE_SCHED_ASSIST */
 
 	retval = perf_event_init_task(p);
 	if (retval)

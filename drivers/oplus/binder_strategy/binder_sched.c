@@ -14,7 +14,7 @@
 #include <linux/random.h>
 #include <linux/of.h>
 
-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_SCHED_ASSIST)
+#if 0 /* 4.19 sched_assist uses sched_assist_common.h; keep 5.10+ sa_common.h stubs */
 #include <../kernel/oplus_cpu/sched/sched_assist/sa_common.h>
 #else
 /*
@@ -23,6 +23,7 @@
  */
 #define INHERIT_UX_BINDER	2
 #define SA_TYPE_LIGHT		(1 << 0)
+#define SA_TYPE_HEAVY		(1 << 1)
 #define UX_STATE_NONE		1
 #define UX_STATE_INHERIT	3
 #define IM_FLAG_SURFACEFLINGER	1
@@ -40,8 +41,6 @@ static inline void set_inherit_ux(struct task_struct *t, int type, int depth, in
 static inline void unset_inherit_ux(struct task_struct *t, int type) {}
 static inline void set_ux_state_lock(struct task_struct *t, int state, bool lock) {}
 static inline void oplus_set_ux_state_lock(struct task_struct *t, int type, int depth, bool lock) {}
-static inline void binder_set_inherit_ux_directly(struct task_struct *thread_task,
-	struct task_struct *from_task, struct binder_transaction *t, struct binder_proc *proc) {}
 #endif /* CONFIG_OPLUS_FEATURE_SCHED_ASSIST */
 
 #include "binder_sched.h"

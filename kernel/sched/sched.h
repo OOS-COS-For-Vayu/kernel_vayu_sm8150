@@ -953,6 +953,10 @@ struct rq {
 	struct cpuidle_state *idle_state;
 	int idle_state_idx;
 #endif
+#ifdef OPLUS_FEATURE_SCHED_ASSIST
+	struct list_head ux_thread_list;
+	raw_spinlock_t ux_list_lock;
+#endif /* OPLUS_FEATURE_SCHED_ASSIST */
 };
 
 static inline int cpu_of(struct rq *rq)
@@ -1995,9 +1999,16 @@ static inline unsigned long capacity_orig_of(int cpu)
 extern unsigned int sysctl_sched_use_walt_cpu_util;
 extern unsigned int walt_disabled;
 
+#if defined OPLUS_FEATURE_SCHED_ASSIST
+extern void sf_task_util_record(struct task_struct *p);
+#endif
+
 static inline unsigned long task_util(struct task_struct *p)
 {
 #ifdef CONFIG_SCHED_WALT
+#if defined OPLUS_FEATURE_SCHED_ASSIST
+	sf_task_util_record(p);
+#endif
 	if (likely(!walt_disabled && sysctl_sched_use_walt_task_util))
 		return p->ravg.demand_scaled;
 #endif
